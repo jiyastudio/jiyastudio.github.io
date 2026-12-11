@@ -287,7 +287,7 @@ function openProjectPreview(item){
   } else {
     const note = document.createElement('p');
     note.className = 'modal-note';
-    note.textContent = 'Preview is not available for this file. Use Download to open it.';
+    note.textContent = 'An in-browser preview is not available for this file type. Use Download to open the original file.';
     body.appendChild(note);
   }
   modal.classList.add('open');
@@ -345,10 +345,11 @@ async function loadPortfolio(){
       const mediaType = item.media_type || 'image';
       const isDocument = mediaType === 'document';
       const extension = (item.file_name || '').split('.').pop().toUpperCase();
+      const fileLabel = extension && extension !== (item.file_name || '').toUpperCase() ? extension : 'FILE';
 
       return `<article class="work ${isDocument ? 'document-work' : ''}" data-cat="${slug}" ${isDocument ? `data-project-id="${escapeHTML(item.id)}"` : ''}>
         ${isDocument
-          ? `<div class="document-mark"><span>${extension === 'PPTX' ? '▤' : 'PDF'}</span><small>${extension || 'DOCUMENT'} • Preview & Download</small></div>`
+          ? `<div class="document-mark"><span>${fileLabel === 'PPTX' ? '▤' : fileLabel === 'PDF' ? 'PDF' : '▧'}</span><small>${fileLabel} • Preview & Download</small></div>`
           : (safeURL ? `<img src="${safeURL}" alt="${title}" loading="lazy">` : '')}
         <div class="work-inner">
           <small>${category}${isDocument ? ' • ' + extension : ''}</small>
