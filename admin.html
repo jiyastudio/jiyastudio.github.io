@@ -387,16 +387,13 @@
         ></textarea>
 
         <label for="uploadType">What would you like to upload?</label>
-        <select id="uploadType" required>
-          <option value="image" selected>Image Design</option>
-          <option value="document">PowerPoint / PDF Presentation</option>
-        </select>
+        <p class="small">The file type is detected automatically. You can select images, PowerPoint, PDF, Word, Excel, ZIP, video, audio, and other file formats.</p>
 
-        <label for="image" id="fileLabel">Select Project Image</label>
+        <label for="image" id="fileLabel">Select Any Project File</label>
         <input
           type="file"
           id="image"
-          accept="image/jpeg,image/png,image/webp"
+          accept="*/*"
           required
         >
 
@@ -413,7 +410,7 @@
         </div>
 
         <p class="small" id="fileHelp">
-          Images: JPG, PNG and WebP (maximum 10 MB). Presentations: PPTX and PDF (maximum 25 MB).
+          All file types are accepted by this form. There is no hardcoded file-size limit here; actual maximum size depends on your Supabase Storage bucket and project plan. Large files use resumable uploads.
         </p>
 
         <button type="submit" id="uploadButton">
@@ -430,6 +427,7 @@
   <script type="module">
     import { createClient } from
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
+    import * as tus from "https://esm.sh/tus-js-client@4";
 
 
     // SUPABASE CONNECTION
@@ -741,51 +739,71 @@
       });
 
 
-    // SELECT IMAGE OR PRESENTATION UPLOAD
-    const uploadType = document.getElementById("uploadType");
+    // SELECT ANY FILE TYPE — no client-side file-size cap.
     const fileInput = document.getElementById("image");
     const fileLabel = document.getElementById("fileLabel");
     const fileHelp = document.getElementById("fileHelp");
     const imagePreview = document.getElementById("imagePreview");
     const documentPreview = document.getElementById("documentPreview");
+    let previewObjectUrl = null;
 
-    uploadType.addEventListener("change", () => {
-      const isDocument = uploadType.value === "document";
-      fileInput.value = "";
-      imagePreview.style.display = "none";
-      imagePreview.removeAttribute("src");
-      documentPreview.style.display = "none";
-      documentPreview.textContent = "";
-      fileInput.accept = isDocument
-        ? ".pptx,application/vnd.openxmlformats-officedocument.presentationml.presentation,application/pdf"
-        : "image/jpeg,image/png,image/webp";
-      fileLabel.textContent = isDocument
-        ? "Select PowerPoint or PDF File"
-        : "Select Project Image";
-      fileHelp.textContent = isDocument
-        ? "Accepted formats: PPTX and PDF. Maximum size: 25 MB."
-        : "Accepted formats: JPG, PNG and WebP. Maximum size: 10 MB.";
-    });
-
-    // PREVIEW SELECTED FILE
     fileInput.addEventListener("change", () => {
       const file = fileInput.files[0];
       imagePreview.style.display = "none";
       imagePreview.removeAttribute("src");
       documentPreview.style.display = "none";
       documentPreview.textContent = "";
+      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+      previewObjectUrl = null;
       if (!file) return;
 
-      if (uploadType.value === "image") {
-        imagePreview.src = URL.createObjectURL(file);
+      const imageExtension = /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tif?f|webp)$/i.test(file.name);
+      const isImage = file.type.startsWith("image/") || (!file.type && imageExtension);
+      if (isImage) {
+        previewObjectUrl = URL.createObjectURL(file);
+        imagePreview.src = previewObjectUrl;
         imagePreview.style.display = "block";
       } else {
-        documentPreview.textContent = `Selected file: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB)`;
+        documentPreview.textContent = `Selected file: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) • ${file.type || "Unknown file type"}`;
         documentPreview.style.display = "block";
       }
+      fileLabel.textContent = "Selected File";
     });
 
-    // UPLOAD IMAGE OR PRESENTATION AND SAVE PROJECT
+    // Upload every file using resumable TUS uploads. The storage provider's
+    // configured bucket/project limits still apply; this page imposes no size cap.
+    function uploadWithTus(file, objectPath, accessToken, onProgress) {
+      return new Promise((resolve, reject) => {
+        const upload = new tus.Upload(file, {
+          endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable`,
+          retryDelays: [0, 3000, 5000, 10000, 20000],
+          headers: {
+            authorization: `Bearer ${accessToken}`,
+            apikey: SUPABASE_KEY
+          },
+          metadata: {
+            bucketName: "portfolio-images",
+            objectName: objectPath,
+            contentType: file.type || "application/octet-stream",
+            cacheControl: "3600"
+          },
+          chunkSize: 6 * 1024 * 1024,
+          uploadDataDuringCreation: true,
+          removeFingerprintOnSuccess: true,
+          onError(error) { reject(error); },
+          onProgress(bytesUploaded, bytesTotal) {
+            const percent = Math.round(bytesUploaded / bytesTotal * 100);
+            onProgress(percent);
+          },
+          onSuccess() { resolve(); }
+        });
+        upload.findPreviousUploads().then(previous => {
+          if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
+          upload.start();
+        }).catch(reject);
+      });
+    }
+
     document.getElementById("uploadForm").addEventListener("submit", async (event) => {
       event.preventDefault();
 
@@ -795,7 +813,6 @@
       const description = document.getElementById("description").value.trim();
       const file = fileInput.files[0];
       const featured = document.getElementById("featured").checked;
-      const mediaType = uploadType.value;
 
       let category = categorySelect.value;
       if (category === "Other") category = otherCategoryInput.value.trim();
@@ -814,34 +831,15 @@
         return;
       }
 
-      const allowed = mediaType === "image"
-        ? {
-            "image/jpeg": "jpg",
-            "image/png": "png",
-            "image/webp": "webp"
-          }
-        : {
-            "application/pdf": "pdf",
-            "application/vnd.openxmlformats-officedocument.presentationml.presentation": "pptx"
-          };
-      const extension = allowed[file.type];
-      const maxSize = mediaType === "image" ? 10 * 1024 * 1024 : 25 * 1024 * 1024;
-
-      if (!extension) {
-        showMessage(message, mediaType === "image"
-          ? "Please select a JPG, PNG or WebP image."
-          : "Please select a valid PPTX or PDF file.", "error");
-        return;
-      }
-      if (file.size > maxSize) {
-        showMessage(message, mediaType === "image"
-          ? "Image must be smaller than 10 MB."
-          : "Presentation must be smaller than 25 MB.", "error");
-        return;
-      }
+      const imageExtension = /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tif?f|webp)$/i.test(file.name);
+      const isImage = file.type.startsWith("image/") || (!file.type && imageExtension);
+      const mediaType = isImage ? "image" : "document";
+      const extensionMatch = file.name.match(/\.([a-zA-Z0-9]{1,15})$/);
+      const extension = extensionMatch ? extensionMatch[1].toLowerCase() : "bin";
+      const contentType = file.type || "application/octet-stream";
 
       button.disabled = true;
-      button.textContent = "Uploading...";
+      button.textContent = "Uploading 0%...";
       clearMessage(message);
 
       let uploadedPath = null;
@@ -849,6 +847,10 @@
         const { data: userData, error: userError } = await supabase.auth.getUser();
         if (userError || !userData.user || userData.user.id !== ADMIN_UID) {
           throw new Error("Your admin session is invalid. Please log in again.");
+        }
+        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
+        if (sessionError || !sessionData.session?.access_token) {
+          throw new Error("Could not verify your upload session. Please log in again.");
         }
 
         const safeBaseName = file.name
@@ -860,13 +862,9 @@
         const fileName = `${safeBaseName}-${crypto.randomUUID()}.${extension}`;
         uploadedPath = `${category}/${fileName}`;
 
-        const { error: storageError } = await supabase.storage
-          .from("portfolio-images")
-          .upload(uploadedPath, file, {
-            contentType: file.type,
-            upsert: false
-          });
-        if (storageError) throw storageError;
+        await uploadWithTus(file, uploadedPath, sessionData.session.access_token, percent => {
+          button.textContent = `Uploading ${percent}%...`;
+        });
 
         const { data: urlData } = supabase.storage
           .from("portfolio-images")
@@ -883,29 +881,27 @@
             featured,
             media_type: mediaType,
             file_name: file.name,
-            mime_type: file.type
+            mime_type: contentType
           });
         if (databaseError) throw databaseError;
 
-        showMessage(message, mediaType === "image"
-          ? "Success! Your project image has been added to your portfolio."
-          : "Success! Your presentation has been added to your portfolio.", "success");
-
+        showMessage(message, `Success! Your ${isImage ? "image" : "file"} has been added to your portfolio.`, "success");
         document.getElementById("uploadForm").reset();
         imagePreview.style.display = "none";
         imagePreview.removeAttribute("src");
         documentPreview.style.display = "none";
         documentPreview.textContent = "";
+        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+        previewObjectUrl = null;
         otherCategorySection.hidden = true;
         otherCategoryInput.required = false;
-        uploadType.dispatchEvent(new Event("change"));
+        fileLabel.textContent = "Select Any Project File";
 
       } catch (error) {
-        // If database insertion fails after storage upload, remove the unused file.
         if (uploadedPath) {
           await supabase.storage.from("portfolio-images").remove([uploadedPath]);
         }
-        showMessage(message, "Upload failed: " + error.message, "error");
+        showMessage(message, "Upload failed: " + (error.message || String(error)) + ". Check your Supabase bucket size limit and allowed MIME types.", "error");
       } finally {
         button.disabled = false;
         button.textContent = "Upload Project";
