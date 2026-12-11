@@ -184,9 +184,7 @@
       color: #17233c;
     }
 
-    .back-button {
-      margin-top: 15px;
-    }
+    .back-button { margin-top: 15px; }
 
     [hidden] { display: none !important; }
 
@@ -248,7 +246,6 @@
       <div id="loginMessage" class="message" role="status"></div>
     </section>
 
-
     <!-- FORGOT PASSWORD SECTION -->
     <section class="panel" id="forgotSection" hidden>
       <h2>Forgot Password?</h2>
@@ -282,7 +279,6 @@
 
       <div id="forgotMessage" class="message" role="status"></div>
     </section>
-
 
     <!-- CREATE NEW PASSWORD SECTION -->
     <section class="panel" id="resetSection" hidden>
@@ -320,7 +316,6 @@
 
       <div id="resetMessage" class="message" role="status"></div>
     </section>
-
 
     <!-- UPLOAD SECTION -->
     <section class="panel" id="uploadSection" hidden>
@@ -386,10 +381,12 @@
           maxlength="1000"
         ></textarea>
 
-        <label for="uploadType">What would you like to upload?</label>
-        <p class="small">The file type is detected automatically. You can select images, PowerPoint, PDF, Word, Excel, ZIP, video, audio, and other file formats.</p>
+        <label for="image">Select Any Project File</label>
+        <p class="small">
+          Select images, PowerPoint, PDF, Word, Excel, ZIP, video,
+          audio, or other file formats.
+        </p>
 
-        <label for="image" id="fileLabel">Select Any Project File</label>
         <input
           type="file"
           id="image"
@@ -402,7 +399,12 @@
           class="preview"
           alt="Selected project preview"
         >
-        <div id="documentPreview" class="document-preview" aria-live="polite"></div>
+
+        <div
+          id="documentPreview"
+          class="document-preview"
+          aria-live="polite"
+        ></div>
 
         <div class="check-row">
           <input type="checkbox" id="featured">
@@ -410,7 +412,9 @@
         </div>
 
         <p class="small" id="fileHelp">
-          All file types are accepted by this form. There is no hardcoded file-size limit here; actual maximum size depends on your Supabase Storage bucket and project plan. Large files use resumable uploads.
+          No hardcoded file-size limit is imposed by this page.
+          Actual upload limits depend on your Supabase project and bucket settings.
+          Large files use resumable uploads.
         </p>
 
         <button type="submit" id="uploadButton">
@@ -423,11 +427,14 @@
 
   </div>
 
-
   <script type="module">
+
+    // IMPORT SUPABASE AND BROWSER-COMPATIBLE TUS
     import { createClient } from
       "https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm";
-    import * as tus from "https://esm.sh/tus-js-client@4";
+
+    import { Upload } from
+      "https://esm.sh/tus-js-client@4?target=browser";
 
 
     // SUPABASE CONNECTION
@@ -453,8 +460,10 @@
     const uploadSection = document.getElementById("uploadSection");
 
     const categorySelect = document.getElementById("category");
+
     const otherCategorySection =
       document.getElementById("otherCategorySection");
+
     const otherCategoryInput =
       document.getElementById("otherCategory");
 
@@ -484,7 +493,7 @@
     }
 
 
-    // SHOW OR HIDE CUSTOM CATEGORY FIELD
+    // CUSTOM CATEGORY FIELD
     categorySelect.addEventListener("change", () => {
       const isOther = categorySelect.value === "Other";
 
@@ -501,11 +510,13 @@
     document
       .getElementById("showForgotPassword")
       .addEventListener("click", () => {
+
         document.getElementById("forgotEmail").value =
           document.getElementById("email").value.trim() ||
           "jiyamiss45@gmail.com";
 
         clearMessage(document.getElementById("forgotMessage"));
+
         showOnly(forgotSection);
       });
 
@@ -514,14 +525,18 @@
     document
       .getElementById("backToLogin")
       .addEventListener("click", () => {
+
         clearMessage(document.getElementById("loginMessage"));
+
         showOnly(loginSection);
       });
 
 
     // ADMIN ACCESS CONTROL
     async function showAdmin(user) {
+
       if (!user || user.id !== ADMIN_UID) {
+
         await supabase.auth.signOut();
 
         showOnly(loginSection);
@@ -539,15 +554,18 @@
     }
 
 
-    // HANDLE PASSWORD RECOVERY LINK
-    // This listener must be registered before checking the session.
-    supabase.auth.onAuthStateChange((event, session) => {
+    // PASSWORD RECOVERY LISTENER
+    supabase.auth.onAuthStateChange((event) => {
+
       if (event === "PASSWORD_RECOVERY") {
+
         recoveryMode = true;
 
         showOnly(resetSection);
 
-        clearMessage(document.getElementById("resetMessage"));
+        clearMessage(
+          document.getElementById("resetMessage")
+        );
       }
     });
 
@@ -557,6 +575,7 @@
       await supabase.auth.getSession();
 
     if (sessionData.session && !recoveryMode) {
+
       const { data: userData } =
         await supabase.auth.getUser();
 
@@ -570,6 +589,7 @@
     document
       .getElementById("forgotForm")
       .addEventListener("submit", async (event) => {
+
         event.preventDefault();
 
         const button = document.getElementById("forgotButton");
@@ -580,9 +600,11 @@
 
         button.disabled = true;
         button.textContent = "Sending...";
+
         clearMessage(message);
 
         try {
+
           const redirectUrl =
             window.location.origin + window.location.pathname;
 
@@ -600,22 +622,26 @@
           );
 
         } catch (error) {
+
           showMessage(
             message,
             "Unable to send reset email: " + error.message,
             "error"
           );
+
         } finally {
+
           button.disabled = false;
           button.textContent = "Send Reset Email";
         }
       });
 
 
-    // UPDATE TO NEW PASSWORD
+    // UPDATE PASSWORD
     document
       .getElementById("resetForm")
       .addEventListener("submit", async (event) => {
+
         event.preventDefault();
 
         const button = document.getElementById("resetButton");
@@ -630,20 +656,24 @@
         clearMessage(message);
 
         if (newPassword.length < 8) {
+
           showMessage(
             message,
             "Your new password must contain at least 8 characters.",
             "error"
           );
+
           return;
         }
 
         if (newPassword !== confirmPassword) {
+
           showMessage(
             message,
             "The passwords do not match. Please enter them again.",
             "error"
           );
+
           return;
         }
 
@@ -651,6 +681,7 @@
         button.textContent = "Updating Password...";
 
         try {
+
           const { error } =
             await supabase.auth.updateUser({
               password: newPassword
@@ -674,12 +705,15 @@
           );
 
         } catch (error) {
+
           showMessage(
             message,
             "Password update failed: " + error.message,
             "error"
           );
+
         } finally {
+
           button.disabled = false;
           button.textContent = "Update Password";
         }
@@ -690,6 +724,7 @@
     document
       .getElementById("loginForm")
       .addEventListener("submit", async (event) => {
+
         event.preventDefault();
 
         const button = document.getElementById("loginButton");
@@ -697,6 +732,7 @@
 
         button.disabled = true;
         button.textContent = "Logging in...";
+
         clearMessage(message);
 
         const email =
@@ -706,6 +742,7 @@
           document.getElementById("password").value;
 
         try {
+
           const { data, error } =
             await supabase.auth.signInWithPassword({
               email,
@@ -715,6 +752,7 @@
           if (error) throw error;
 
           if (data.user.id !== ADMIN_UID) {
+
             await supabase.auth.signOut();
 
             showMessage(
@@ -731,196 +769,422 @@
           await showAdmin(data.user);
 
         } catch (error) {
-          showMessage(message, error.message, "error");
+
+          showMessage(
+            message,
+            error.message,
+            "error"
+          );
+
         } finally {
+
           button.disabled = false;
           button.textContent = "Login Securely";
         }
       });
 
 
-    // SELECT ANY FILE TYPE — no client-side file-size cap.
+    // FILE SELECTION AND PREVIEW
     const fileInput = document.getElementById("image");
-    const fileLabel = document.getElementById("fileLabel");
-    const fileHelp = document.getElementById("fileHelp");
-    const imagePreview = document.getElementById("imagePreview");
-    const documentPreview = document.getElementById("documentPreview");
+
+    const fileLabel = document.querySelector(
+      'label[for="image"]'
+    );
+
+    const imagePreview =
+      document.getElementById("imagePreview");
+
+    const documentPreview =
+      document.getElementById("documentPreview");
+
     let previewObjectUrl = null;
 
+
     fileInput.addEventListener("change", () => {
+
       const file = fileInput.files[0];
+
       imagePreview.style.display = "none";
       imagePreview.removeAttribute("src");
+
       documentPreview.style.display = "none";
       documentPreview.textContent = "";
-      if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
+
+      if (previewObjectUrl) {
+        URL.revokeObjectURL(previewObjectUrl);
+      }
+
       previewObjectUrl = null;
+
       if (!file) return;
 
-      const imageExtension = /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tif?f|webp)$/i.test(file.name);
-      const isImage = file.type.startsWith("image/") || (!file.type && imageExtension);
+      const imageExtension =
+        /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tif?f|webp)$/i
+          .test(file.name);
+
+      const isImage =
+        file.type.startsWith("image/") ||
+        (!file.type && imageExtension);
+
       if (isImage) {
+
         previewObjectUrl = URL.createObjectURL(file);
+
         imagePreview.src = previewObjectUrl;
         imagePreview.style.display = "block";
+
       } else {
-        documentPreview.textContent = `Selected file: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) • ${file.type || "Unknown file type"}`;
+
+        documentPreview.textContent =
+          `Selected file: ${file.name} (${(file.size / (1024 * 1024)).toFixed(2)} MB) • ${file.type || "Unknown file type"}`;
+
         documentPreview.style.display = "block";
       }
+
       fileLabel.textContent = "Selected File";
     });
 
-    // Upload every file using resumable TUS uploads. The storage provider's
-    // configured bucket/project limits still apply; this page imposes no size cap.
-    function uploadWithTus(file, objectPath, accessToken, onProgress) {
+
+    // RESUMABLE TUS UPLOAD FUNCTION
+    function uploadWithTus(
+      file,
+      objectPath,
+      accessToken,
+      onProgress
+    ) {
+
       return new Promise((resolve, reject) => {
-        const upload = new tus.Upload(file, {
-          endpoint: `${SUPABASE_URL}/storage/v1/upload/resumable`,
+
+        const upload = new Upload(file, {
+
+          // Correct Supabase resumable upload endpoint
+          endpoint:
+            "https://mkadvycyqtdcaswauhav.storage.supabase.co/storage/v1/upload/resumable",
+
           retryDelays: [0, 3000, 5000, 10000, 20000],
+
           headers: {
             authorization: `Bearer ${accessToken}`,
             apikey: SUPABASE_KEY
           },
+
           metadata: {
             bucketName: "portfolio-images",
             objectName: objectPath,
             contentType: file.type || "application/octet-stream",
             cacheControl: "3600"
           },
+
           chunkSize: 6 * 1024 * 1024,
+
           uploadDataDuringCreation: true,
+
           removeFingerprintOnSuccess: true,
-          onError(error) { reject(error); },
+
+          onError(error) {
+            reject(error);
+          },
+
           onProgress(bytesUploaded, bytesTotal) {
-            const percent = Math.round(bytesUploaded / bytesTotal * 100);
+
+            const percent = Math.round(
+              bytesUploaded / bytesTotal * 100
+            );
+
             onProgress(percent);
           },
-          onSuccess() { resolve(); }
+
+          onSuccess() {
+            resolve();
+          }
         });
-        upload.findPreviousUploads().then(previous => {
-          if (previous.length) upload.resumeFromPreviousUpload(previous[0]);
-          upload.start();
-        }).catch(reject);
+
+        upload.findPreviousUploads()
+          .then(previous => {
+
+            if (previous.length) {
+              upload.resumeFromPreviousUpload(previous[0]);
+            }
+
+            upload.start();
+
+          })
+          .catch(reject);
       });
     }
 
-    document.getElementById("uploadForm").addEventListener("submit", async (event) => {
-      event.preventDefault();
 
-      const button = document.getElementById("uploadButton");
-      const message = document.getElementById("uploadMessage");
-      const title = document.getElementById("title").value.trim();
-      const description = document.getElementById("description").value.trim();
-      const file = fileInput.files[0];
-      const featured = document.getElementById("featured").checked;
+    // UPLOAD PROJECT
+    document
+      .getElementById("uploadForm")
+      .addEventListener("submit", async (event) => {
 
-      let category = categorySelect.value;
-      if (category === "Other") category = otherCategoryInput.value.trim();
+        event.preventDefault();
 
-      if (!category) {
-        showMessage(message, "Please select a design category.", "error");
-        return;
-      }
-      if (categorySelect.value === "Other" && !category) {
-        showMessage(message, "Please enter your new category name.", "error");
-        otherCategoryInput.focus();
-        return;
-      }
-      if (!file) {
-        showMessage(message, "Please select a file to upload.", "error");
-        return;
-      }
+        const button =
+          document.getElementById("uploadButton");
 
-      const imageExtension = /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tif?f|webp)$/i.test(file.name);
-      const isImage = file.type.startsWith("image/") || (!file.type && imageExtension);
-      const mediaType = isImage ? "image" : "document";
-      const extensionMatch = file.name.match(/\.([a-zA-Z0-9]{1,15})$/);
-      const extension = extensionMatch ? extensionMatch[1].toLowerCase() : "bin";
-      const contentType = file.type || "application/octet-stream";
+        const message =
+          document.getElementById("uploadMessage");
 
-      button.disabled = true;
-      button.textContent = "Uploading 0%...";
-      clearMessage(message);
+        const title =
+          document.getElementById("title").value.trim();
 
-      let uploadedPath = null;
-      try {
-        const { data: userData, error: userError } = await supabase.auth.getUser();
-        if (userError || !userData.user || userData.user.id !== ADMIN_UID) {
-          throw new Error("Your admin session is invalid. Please log in again.");
-        }
-        const { data: sessionData, error: sessionError } = await supabase.auth.getSession();
-        if (sessionError || !sessionData.session?.access_token) {
-          throw new Error("Could not verify your upload session. Please log in again.");
+        const description =
+          document.getElementById("description").value.trim();
+
+        const file = fileInput.files[0];
+
+        const featured =
+          document.getElementById("featured").checked;
+
+        let category = categorySelect.value;
+
+        if (category === "Other") {
+          category = otherCategoryInput.value.trim();
         }
 
-        const safeBaseName = file.name
-          .replace(/\.[^.]+$/, "")
-          .normalize("NFKD")
-          .replace(/[^a-zA-Z0-9_-]+/g, "-")
-          .replace(/^-+|-+$/g, "")
-          .slice(0, 60) || "portfolio-file";
-        const fileName = `${safeBaseName}-${crypto.randomUUID()}.${extension}`;
-        uploadedPath = `${category}/${fileName}`;
+        if (!category) {
 
-        await uploadWithTus(file, uploadedPath, sessionData.session.access_token, percent => {
-          button.textContent = `Uploading ${percent}%...`;
-        });
+          showMessage(
+            message,
+            "Please select a design category.",
+            "error"
+          );
 
-        const { data: urlData } = supabase.storage
-          .from("portfolio-images")
-          .getPublicUrl(uploadedPath);
-        const publicUrl = urlData.publicUrl;
-
-        const { error: databaseError } = await supabase
-          .from("portfolio_items")
-          .insert({
-            title,
-            category,
-            description,
-            image_url: publicUrl,
-            featured,
-            media_type: mediaType,
-            file_name: file.name,
-            mime_type: contentType
-          });
-        if (databaseError) throw databaseError;
-
-        showMessage(message, `Success! Your ${isImage ? "image" : "file"} has been added to your portfolio.`, "success");
-        document.getElementById("uploadForm").reset();
-        imagePreview.style.display = "none";
-        imagePreview.removeAttribute("src");
-        documentPreview.style.display = "none";
-        documentPreview.textContent = "";
-        if (previewObjectUrl) URL.revokeObjectURL(previewObjectUrl);
-        previewObjectUrl = null;
-        otherCategorySection.hidden = true;
-        otherCategoryInput.required = false;
-        fileLabel.textContent = "Select Any Project File";
-
-      } catch (error) {
-        if (uploadedPath) {
-          await supabase.storage.from("portfolio-images").remove([uploadedPath]);
+          return;
         }
-        showMessage(message, "Upload failed: " + (error.message || String(error)) + ". Check your Supabase bucket size limit and allowed MIME types.", "error");
-      } finally {
-        button.disabled = false;
-        button.textContent = "Upload Project";
-      }
-    });
+
+        if (categorySelect.value === "Other" && !category) {
+
+          showMessage(
+            message,
+            "Please enter your new category name.",
+            "error"
+          );
+
+          otherCategoryInput.focus();
+
+          return;
+        }
+
+        if (!file) {
+
+          showMessage(
+            message,
+            "Please select a file to upload.",
+            "error"
+          );
+
+          return;
+        }
+
+
+        // AUTOMATIC FILE TYPE DETECTION
+        const imageExtension =
+          /\.(avif|bmp|gif|heic|heif|jpe?g|png|svg|tif?f|webp)$/i
+            .test(file.name);
+
+        const isImage =
+          file.type.startsWith("image/") ||
+          (!file.type && imageExtension);
+
+        const mediaType = isImage ? "image" : "document";
+
+        const extensionMatch =
+          file.name.match(/\.([a-zA-Z0-9]{1,15})$/);
+
+        const extension =
+          extensionMatch
+            ? extensionMatch[1].toLowerCase()
+            : "bin";
+
+        const contentType =
+          file.type || "application/octet-stream";
+
+
+        button.disabled = true;
+        button.textContent = "Uploading 0%...";
+
+        clearMessage(message);
+
+        let uploadedPath = null;
+
+        try {
+
+          // VERIFY ADMIN ACCOUNT
+          const {
+            data: userData,
+            error: userError
+          } = await supabase.auth.getUser();
+
+          if (
+            userError ||
+            !userData.user ||
+            userData.user.id !== ADMIN_UID
+          ) {
+            throw new Error(
+              "Your admin session is invalid. Please log in again."
+            );
+          }
+
+
+          // GET AUTHENTICATION TOKEN
+          const {
+            data: currentSession,
+            error: sessionError
+          } = await supabase.auth.getSession();
+
+          if (
+            sessionError ||
+            !currentSession.session?.access_token
+          ) {
+            throw new Error(
+              "Could not verify your upload session. Please log in again."
+            );
+          }
+
+
+          // CREATE SAFE FILE NAME
+          const safeBaseName = file.name
+            .replace(/\.[^.]+$/, "")
+            .normalize("NFKD")
+            .replace(/[^a-zA-Z0-9_-]+/g, "-")
+            .replace(/^-+|-+$/g, "")
+            .slice(0, 60) || "portfolio-file";
+
+          const fileName =
+            `${safeBaseName}-${crypto.randomUUID()}.${extension}`;
+
+          uploadedPath = `${category}/${fileName}`;
+
+
+          // UPLOAD FILE TO SUPABASE STORAGE
+          await uploadWithTus(
+            file,
+            uploadedPath,
+            currentSession.session.access_token,
+            percent => {
+              button.textContent = `Uploading ${percent}%...`;
+            }
+          );
+
+
+          // GENERATE PUBLIC FILE URL
+          const { data: urlData } = supabase.storage
+            .from("portfolio-images")
+            .getPublicUrl(uploadedPath);
+
+          const publicUrl = urlData.publicUrl;
+
+
+          // SAVE PROJECT DETAILS IN DATABASE
+          const { error: databaseError } =
+            await supabase
+              .from("portfolio_items")
+              .insert({
+                title,
+                category,
+                description,
+                image_url: publicUrl,
+                featured,
+                media_type: mediaType,
+                file_name: file.name,
+                mime_type: contentType
+              });
+
+          if (databaseError) {
+            throw databaseError;
+          }
+
+
+          // SUCCESS
+          showMessage(
+            message,
+            `Success! Your ${isImage ? "image" : "file"} has been added to your portfolio.`,
+            "success"
+          );
+
+          document.getElementById("uploadForm").reset();
+
+          imagePreview.style.display = "none";
+          imagePreview.removeAttribute("src");
+
+          documentPreview.style.display = "none";
+          documentPreview.textContent = "";
+
+          if (previewObjectUrl) {
+            URL.revokeObjectURL(previewObjectUrl);
+          }
+
+          previewObjectUrl = null;
+
+          otherCategorySection.hidden = true;
+          otherCategoryInput.required = false;
+
+          fileLabel.textContent = "Select Any Project File";
+
+
+        } catch (error) {
+
+          // REMOVE INCOMPLETE FILE IF DATABASE SAVE FAILS
+          if (uploadedPath) {
+
+            try {
+
+              const { error: cleanupError } =
+                await supabase.storage
+                  .from("portfolio-images")
+                  .remove([uploadedPath]);
+
+              if (cleanupError) {
+                console.error(
+                  "Storage cleanup failed:",
+                  cleanupError
+                );
+              }
+
+            } catch (cleanupError) {
+
+              console.error(
+                "Storage cleanup failed:",
+                cleanupError
+              );
+            }
+          }
+
+          console.error("Portfolio upload error:", error);
+
+          showMessage(
+            message,
+            "Upload failed: " +
+              (error.message || String(error)) +
+              ". Please check your Supabase bucket size limit, allowed MIME types, and storage settings.",
+            "error"
+          );
+
+        } finally {
+
+          button.disabled = false;
+          button.textContent = "Upload Project";
+        }
+      });
 
 
     // ADMIN LOGOUT
     document
       .getElementById("logoutButton")
       .addEventListener("click", async () => {
+
         await supabase.auth.signOut();
 
         showOnly(loginSection);
 
-        clearMessage(document.getElementById("loginMessage"));
+        clearMessage(
+          document.getElementById("loginMessage")
+        );
       });
 
   </script>
 </body>
 </html>
-
